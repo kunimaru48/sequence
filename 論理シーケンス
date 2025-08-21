@@ -1,0 +1,31 @@
+graph LR
+Internet((Internet)) -->|HTTP 80| WAF[AWS WAF (REGIONAL)]
+WAF --> ALB[Application Load Balancer]
+ALB -->|Prod Lsn :80| TGBlue[(TargetGroup Blue : 8080)]
+ALB -.->|Test Lsn :9001| TGGreen[(TargetGroup Green : 8080)]
+TGBlue --> ECSsvc[ECS Service (Fargate)]
+TGGreen --> ECSsvc
+ECSsvc --> FargateTasks[(Fargate Tasks: App)]
+FargateTasks -->|3306| RDS[(RDS MySQL)]
+FargateTasks --> Secrets[Secrets Manager]
+FargateTasks --> Logs[CloudWatch Logs]
+subgraph VPC
+ALB
+TGBlue
+TGGreen
+ECSsvc
+FargateTasks
+RDS
+end
+
+Dev[Developer] -->|push| GitHub[GitHub repo]
+GitHub --> CodeConn[CodeStar Connections]
+CodeConn --> CP[CodePipeline]
+CP --> CB[CodeBuild (Docker build/push)]
+CB --> ECR[ECR repo customer-info/app]
+ECR --> ECSsvc
+CP --> CD[CodeDeploy (ECS Blue/Green)]
+CD --> ALB
+
+WAF --> WAFLogs[S3 (WAF logs)]
+ALB --> ALBLogs[S3 (ALB access logs, optional)]
